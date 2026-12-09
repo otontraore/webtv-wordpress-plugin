@@ -42,6 +42,7 @@
 
         var search = root.querySelector('.pc-webtv__search-input');
         var countSelect = root.querySelector('.pc-webtv__count-select');
+        var sortSelect = root.querySelector('.pc-webtv__sort-select');
         var categoryButtons = Array.prototype.slice.call(root.querySelectorAll('.pc-webtv__categories button'));
         var videoButtons = Array.prototype.slice.call(root.querySelectorAll('.pc-webtv__video'));
         var activeCategory = 'all';
@@ -72,7 +73,22 @@
             if (empty) empty.hidden = visible > 0;
         }
 
+        function sortVideos() {
+            var list = root.querySelector('.pc-webtv__video-list');
+            if (!list) return;
+            var direction = sortSelect ? sortSelect.value : 'newest';
+            videoButtons.sort(function (a, b) {
+                var dateA = parseInt(a.getAttribute('data-published'), 10) || 0;
+                var dateB = parseInt(b.getAttribute('data-published'), 10) || 0;
+                return direction === 'oldest' ? dateA - dateB : dateB - dateA;
+            });
+            videoButtons.forEach(function (button) { list.appendChild(button); });
+            list.scrollTop = 0;
+            filterVideos();
+        }
+
         if (search) search.addEventListener('input', filterVideos);
+        if (sortSelect) sortSelect.addEventListener('change', sortVideos);
         if (countSelect) countSelect.addEventListener('change', function () {
             displayLimit = parseInt(countSelect.value, 10) || 3;
             var list = root.querySelector('.pc-webtv__video-list');
