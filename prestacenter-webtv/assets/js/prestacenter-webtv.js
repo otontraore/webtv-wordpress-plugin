@@ -50,7 +50,7 @@
         function normalize(value) {
             value = String(value || '').toLocaleLowerCase();
             if (typeof value.normalize === 'function') {
-                value = value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+                value = value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
             }
             return value.trim();
         }
