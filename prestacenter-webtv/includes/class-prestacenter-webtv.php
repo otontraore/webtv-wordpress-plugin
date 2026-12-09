@@ -168,22 +168,53 @@ final class Prestacenter_WebTV {
         $normalized = $this->normalize_channel($identifier);
         if ($normalized['type'] === 'id') return $normalized['value'];
         if ($normalized['type'] === 'empty' || $normalized['type'] === 'invalid') return '';
+        $cache_key = 'pc_webtv_channel_' . md5($normalized['type'] . '|' . $normalized['value']);
+        $cached_id = get_transient($cache_key);
+        if (is_string($cached_id) && preg_match('/^UC[A-Za-z0-9_-]{20,}$/', $cached_id)) return $cached_id;
         if ($key !== '') {
             $params = array('part' => 'id', 'maxResults' => 1);
             if ($normalized['type'] === 'username') $params['forUsername'] = $normalized['value'];
-            else $params['forHandle'] = '@' . $normalized['value'];
+            else $params['forHandle'] = ltrim($normalized['value'], '@');
             $data = $this->api_request('channels', $params, $key);
-            if (!empty($data['items'][0]['id'])) return sanitize_text_field($data['items'][0]['id']);
+            if (!empty($data['items'][0]['id'])) {
+                $channel_id = sanitize_text_field($data['items'][0]['id']);
+                set_transient($cache_key, $channel_id, DAY_IN_SECONDS);
+                return $channel_id;
+            }
         }
-        $url = ($normalized['type'] === 'username') ? 'https://www.youtube.com/user/' . rawurlencode($normalized['value']) : 'https://www.youtube.com/@' . rawurlencode($normalized['value']);
-        $response = wp_remote_get($url, array('timeout' => 15, 'redirection' => 5, 'headers' => array('User-Agent' => 'Mozilla/5.0')));
-        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) return '';
-        $html = wp_remote_retrieve_body($response);
-        if (preg_match('/"channelId"\s*:\s*"(UC[A-Za-z0-9_-]{20,})"/', $html, $m)) return $m[1];
-        if (preg_match('/"externalId"\s*:\s*"(UC[A-Za-z0-9_-]{20,})"/', $html, $m)) return $m[1];
+        $base_url = ($normalized['type'] === 'username') ? 'https://www.youtube.com/user/' . rawurlencode($normalized['value']) : 'https://www.youtube.com/@' . rawurlencode($normalized['value']);
+        $urls = array($base_url, $base_url . '/about', $base_url . '/videos');
+        $patterns = array(
+            '/"channelId"\s*:\s*"(UC[A-Za-z0-9_-]{20,})"/i',
+            '/"externalId"\s*:\s*"(UC[A-Za-z0-9_-]{20,})"/i',
+            '/"externalChannelId"\s*:\s*"(UC[A-Za-z0-9_-]{20,})"/i',
+            '/"browseId"\s*:\s*"(UC[A-Za-z0-9_-]{20,})"/i',
+            '/itemprop=["\']channelId["\'][^>]*content=["\'](UC[A-Za-z0-9_-]{20,})["\']/i',
+            '/content=["\'](UC[A-Za-z0-9_-]{20,})["\'][^>]*itemprop=["\']channelId["\']/i',
+            '/"channel_id"\s*:\s*"(UC[A-Za-z0-9_-]{20,})"/i'
+        );
+        foreach ($urls as $url) {
+            $response = wp_remote_get($url, array(
+                'timeout' => 20,
+                'redirection' => 8,
+                'headers' => array(
+                    'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                    'Accept-Language' => 'en-US,en;q=0.9'
+                )
+            ));
+            if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) continue;
+            $html = (string) wp_remote_retrieve_body($response);
+            $html = html_entity_decode(str_replace(array('\\u003d', '\\u0026', '\\u003c', '\\u003e', '\\"'), array('=', '&', '<', '>', '"'), $html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            foreach ($patterns as $pattern) {
+                if (preg_match($pattern, $html, $match)) {
+                    $channel_id = sanitize_text_field($match[1]);
+                    set_transient($cache_key, $channel_id, DAY_IN_SECONDS);
+                    return $channel_id;
+                }
+            }
+        }
         return '';
     }
-
     private function live_video($channel_id, $key) {
         $data = $this->api_request('search', array('part' => 'id,snippet', 'channelId' => $channel_id, 'eventType' => 'live', 'type' => 'video', 'maxResults' => 1), $key);
         if (empty($data['items'][0]['id']['videoId'])) return false;
