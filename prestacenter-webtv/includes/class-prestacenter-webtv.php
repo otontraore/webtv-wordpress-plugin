@@ -132,7 +132,7 @@ final class Prestacenter_WebTV {
         foreach (preg_split('/[\r\n]+/', (string) $raw) as $line) {
             $parts = array_map('trim', explode('|', $line, 3));
             if (empty($parts[0]) || !preg_match('/^[A-Za-z0-9_-]{10,}$/', $parts[0])) continue;
-            $rows[] = array('id' => $parts[0], 'category' => $parts[1] ?: 'Général', 'label' => $parts[2] ?: ($parts[1] ?: 'Playlist'));
+            $rows[] = array('id' => $parts[0], 'category' => ($parts[1] ?? '') ?: 'Général', 'label' => ($parts[2] ?? '') ?: (($parts[1] ?? '') ?: 'Playlist'));
         }
         return $rows;
     }
