@@ -3,7 +3,7 @@ Contributors: prestacenter
 Tags: youtube, playlist, webtv, video, shortcode
 Requires at least: 5.8
 Requires PHP: 7.4
-Stable tag: 2.5.1
+Stable tag: 2.5.2
 License: GPLv2 or later
 
 Créez une WebTV à partir de playlists ou d'une chaîne YouTube avec lecteur intégré, catégories, recherche et programmation éditoriale.
