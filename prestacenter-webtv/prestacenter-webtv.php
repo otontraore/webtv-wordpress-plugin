@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Prestacenter WebTV
  * Description: Mini-système WebTV avec playlists YouTube, catégories, recherche, programmation et lecteur intégré.
- * Version: 2.5.1
+ * Version: 2.5.2
  * Author: Prestacenter
  * Author URI: https://prestacenter.com
  * Text Domain: prestacenter-webtv
  */
 if (!defined('ABSPATH')) exit;
 
-define('PRESTACENTER_WEBTV_VERSION', '2.5.1');
+define('PRESTACENTER_WEBTV_VERSION', '2.5.2');
 define('PRESTACENTER_WEBTV_PATH', plugin_dir_path(__FILE__));
 define('PRESTACENTER_WEBTV_URL', plugin_dir_url(__FILE__));
 
