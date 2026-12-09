@@ -121,6 +121,7 @@
                 if (title) title.textContent = button.getAttribute('data-video-title') || '';
             });
         });
+        filterVideos();
     }
 
     function boot() {
