@@ -348,12 +348,13 @@ final class Prestacenter_WebTV {
                 </main>
                 <aside class="pc-webtv__sidebar">
                     <div class="pc-webtv__section-title"><div><strong>Programmes</strong><small><?php echo count($videos); ?> vidéos disponibles</small></div></div>
+                    <label class="pc-webtv__count-filter"><span>Trier</span><select class="pc-webtv__sort-select" aria-label="Ordre de tri des vidéos"><option value="newest" selected>Plus récentes</option><option value="oldest">Plus anciennes</option></select></label>
                     <label class="pc-webtv__count-filter"><span>Afficher</span><select class="pc-webtv__count-select" aria-label="Nombre de vidéos à afficher"><option value="3" selected>3 vidéos</option><option value="5">5 vidéos</option><option value="10">10 vidéos</option><option value="15">15 vidéos</option><option value="20">20 vidéos</option></select></label>
                     <label class="pc-webtv__search"><span>⌕</span><input type="search" class="pc-webtv__search-input" placeholder="Rechercher une vidéo..." aria-label="Rechercher une vidéo"></label>
                     <nav class="pc-webtv__categories" aria-label="Catégories"><button type="button" class="is-active" data-category="all">Tout</button><?php foreach ($categories as $category) : ?><button type="button" data-category="<?php echo esc_attr($category); ?>"><?php echo esc_html($category); ?></button><?php endforeach; ?></nav>
                     <div class="pc-webtv__video-list">
                         <?php foreach ($videos as $index => $video) : ?>
-                            <button type="button" class="pc-webtv__video<?php echo $index === 0 ? ' is-active' : ''; ?>" data-video-index="<?php echo esc_attr($index); ?>" data-video-id="<?php echo esc_attr($video['id']); ?>" data-video-title="<?php echo esc_attr($video['title']); ?>" data-category="<?php echo esc_attr($video['category']); ?>" aria-pressed="<?php echo $index === 0 ? 'true' : 'false'; ?>">
+                            <button type="button" class="pc-webtv__video<?php echo $index === 0 ? ' is-active' : ''; ?>" data-video-index="<?php echo esc_attr($index); ?>" data-video-id="<?php echo esc_attr($video['id']); ?>" data-video-title="<?php echo esc_attr($video['title']); ?>" data-category="<?php echo esc_attr($video['category']); ?>" data-published="<?php echo esc_attr($video['published_ts'] ?? 0); ?>" aria-pressed="<?php echo $index === 0 ? 'true' : 'false'; ?>">
                                 <span class="pc-webtv__thumb"><img src="<?php echo esc_url($video['thumbnail']); ?>" alt="" loading="lazy"><i>▶</i></span>
                                 <span class="pc-webtv__video-info"><strong><?php echo esc_html($video['title']); ?></strong><small><?php echo esc_html($video['category']); ?> · <?php echo esc_html($video['date']); ?></small></span>
                             </button>
