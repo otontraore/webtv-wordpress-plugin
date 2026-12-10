@@ -3,7 +3,7 @@ Contributors: prestacenter
 Tags: youtube, playlist, webtv, video, shortcode
 Requires at least: 5.8
 Requires PHP: 7.4
-Stable tag: 2.5.2
+Stable tag: 2.5.3
 License: GPLv2 or later
 
 Créez une WebTV à partir de playlists ou d'une chaîne YouTube avec lecteur intégré, catégories, recherche et programmation éditoriale.
@@ -23,7 +23,7 @@ Les playlists doivent être publiques et accessibles depuis le serveur WordPress
 Le mode chaîne accepte un identifiant UC, un handle avec ou sans @, ou une URL publique de chaîne.
 
 == Clé API ==
-Une clé YouTube Data API v3 est facultative pour les flux RSS et les playlists publiques. Elle est nécessaire pour activer la détection d'un direct en cours et la récupération API étendue en mode chaîne.
+Une clé YouTube Data API v3 est facultative pour les flux RSS et les playlists publiques. Elle est nécessaire pour activer la détection d'un direct en cours et la récupération API étendue en mode chaîne. Restreignez la clé à YouTube Data API v3 et, si possible, aux adresses IP sortantes de votre hébergement. Les résultats API sont mis en cache pendant 10 minutes et la détection des directs pendant 30 minutes afin de limiter la consommation du quota. Les échecs de résolution et de récupération sont également temporairement mis en cache pour éviter les requêtes répétées.
 
 == Direct ==
 Lorsqu'un direct en cours est détecté par l'API, il est prioritaire dans le lecteur et le badge LIVE est affiché. En l'absence de direct détecté, la dernière vidéo publiée est utilisée et le badge LIVE est masqué.
