@@ -424,7 +424,7 @@ final class Prestacenter_WebTV {
                 </aside>
             </div>
             <?php if ($events) : ?><section class="pc-webtv__schedule"><div class="pc-webtv__section-title"><div><strong>Prochainement</strong><small>Grille des émissions</small></div></div><div class="pc-webtv__schedule-grid"><?php foreach ($events as $event) : ?><div class="pc-webtv__schedule-item"><time><?php echo esc_html($event['date']); ?></time><strong><?php echo esc_html($event['title']); ?></strong></div><?php endforeach; ?></div></section><?php endif; ?>
-            <footer class="pc-webtv__footer"><span><?php echo esc_html($atts['title']); ?></span><a href="https://prestacenter.com" target="_blank" rel="noopener noreferrer">Propulsé par Prestacenter</a></footer>
+            <footer class="pc-webtv__footer"><span><?php echo esc_html($atts['title']); ?></span></footer>
         </section>
         <?php
         return ob_get_clean();
