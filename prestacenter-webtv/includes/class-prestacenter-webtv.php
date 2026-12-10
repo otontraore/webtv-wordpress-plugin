@@ -46,6 +46,9 @@ final class Prestacenter_WebTV {
     }
 
     public function sanitize_options($input) {
+        if (!is_array($input)) {
+            return $this->options();
+        }
         $defaults = $this->defaults();
         $output = $defaults;
         $output['channel_name'] = sanitize_text_field($input['channel_name'] ?? $defaults['channel_name']);
@@ -138,12 +141,23 @@ final class Prestacenter_WebTV {
     }
 
     private function api_request($endpoint, $params, $key) {
+        $allowed_endpoints = array('channels', 'playlistItems', 'search');
+        if (!in_array($endpoint, $allowed_endpoints, true) || $key === '') return false;
+
         $params['key'] = $key;
         $url = add_query_arg($params, 'https://www.googleapis.com/youtube/v3/' . $endpoint);
-        $response = wp_remote_get($url, array('timeout' => 15));
-        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) return false;
-        $data = json_decode(wp_remote_retrieve_body($response), true);
-        return is_array($data) ? $data : false;
+        $response = wp_safe_remote_get($url, array(
+            'timeout' => 12,
+            'redirection' => 2,
+            'limit_response_size' => 2097152,
+            'headers' => array('Accept' => 'application/json')
+        ));
+        if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) return false;
+
+        $body = wp_remote_retrieve_body($response);
+        if (!is_string($body) || $body === '' || strlen($body) > 2097152) return false;
+        $data = json_decode($body, true);
+        return is_array($data) && json_last_error() === JSON_ERROR_NONE ? $data : false;
     }
 
     private function normalize_channel($identifier) {
@@ -154,14 +168,19 @@ final class Prestacenter_WebTV {
             $parts = wp_parse_url($url);
             $host = strtolower($parts['host'] ?? '');
             $path = trim($parts['path'] ?? '', '/');
-            if (strpos($host, 'youtube.com') === false) return array('type' => 'invalid', 'value' => '');
+            $allowed_hosts = array('youtube.com', 'www.youtube.com', 'm.youtube.com');
+            if (!in_array($host, $allowed_hosts, true) || !empty($parts['user']) || !empty($parts['pass']) || !empty($parts['port'])) {
+                return array('type' => 'invalid', 'value' => '');
+            }
             if (preg_match('~^channel/(UC[A-Za-z0-9_-]{20,})~i', $path, $m)) return array('type' => 'id', 'value' => $m[1]);
             if (preg_match('~^user/([^/]+)~i', $path, $m)) return array('type' => 'username', 'value' => rawurldecode($m[1]));
             if (preg_match('~^@([^/]+)~', $path, $m)) return array('type' => 'handle', 'value' => rawurldecode($m[1]));
             return array('type' => 'invalid', 'value' => '');
         }
         if ($identifier === '') return array('type' => 'empty', 'value' => '');
-        return array('type' => 'handle', 'value' => ltrim($identifier, '@'));
+        $handle = ltrim($identifier, '@');
+        if (!preg_match('/^[A-Za-z0-9._-]{3,100}$/', $handle)) return array('type' => 'invalid', 'value' => '');
+        return array('type' => 'handle', 'value' => $handle);
     }
 
     private function resolve_channel_id($identifier, $key = '') {
@@ -194,16 +213,18 @@ final class Prestacenter_WebTV {
             '/"channel_id"\s*:\s*"(UC[A-Za-z0-9_-]{20,})"/i'
         );
         foreach ($urls as $url) {
-            $response = wp_remote_get($url, array(
-                'timeout' => 20,
-                'redirection' => 8,
+            $response = wp_safe_remote_get($url, array(
+                'timeout' => 12,
+                'redirection' => 3,
+                'limit_response_size' => 2097152,
                 'headers' => array(
                     'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
                     'Accept-Language' => 'en-US,en;q=0.9'
                 )
             ));
-            if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) continue;
-            $html = (string) wp_remote_retrieve_body($response);
+            if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) continue;
+            $html = wp_remote_retrieve_body($response);
+            if (!is_string($html) || $html === '' || strlen($html) > 2097152) continue;
             $html = html_entity_decode(str_replace(array('\\u003d', '\\u0026', '\\u003c', '\\u003e', '\\"'), array('=', '&', '<', '>', '"'), $html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
             foreach ($patterns as $pattern) {
                 if (preg_match($pattern, $html, $match)) {
@@ -216,40 +237,62 @@ final class Prestacenter_WebTV {
         return '';
     }
     private function live_video($channel_id, $key) {
+        $cache_key = 'pc_webtv_live_' . md5($channel_id);
+        $cached = get_transient($cache_key);
+        if (is_array($cached) && isset($cached['checked_at'])) {
+            return !empty($cached['video']) && is_array($cached['video']) ? $cached['video'] : false;
+        }
+
         $data = $this->api_request('search', array('part' => 'id,snippet', 'channelId' => $channel_id, 'eventType' => 'live', 'type' => 'video', 'maxResults' => 1), $key);
-        if (empty($data['items'][0]['id']['videoId'])) return false;
+        if (empty($data['items'][0]['id']['videoId'])) {
+            set_transient($cache_key, array('checked_at' => time(), 'video' => false), 30 * MINUTE_IN_SECONDS);
+            return false;
+        }
         $item = $data['items'][0];
         $id = sanitize_text_field($item['id']['videoId']);
+        if (!preg_match('/^[A-Za-z0-9_-]{11}$/', $id)) {
+            set_transient($cache_key, array('checked_at' => time(), 'video' => false), 30 * MINUTE_IN_SECONDS);
+            return false;
+        }
         $thumbs = $item['snippet']['thumbnails'] ?? array();
         $thumb = $thumbs['high']['url'] ?? ($thumbs['medium']['url'] ?? 'https://i.ytimg.com/vi/' . rawurlencode($id) . '/hqdefault.jpg');
-        return array('id' => $id, 'title' => sanitize_text_field($item['snippet']['title'] ?? 'Direct en cours'), 'thumbnail' => esc_url_raw($thumb), 'published_ts' => time(), 'date' => 'EN DIRECT', 'category' => 'Direct', 'playlist_label' => 'Chaîne YouTube', 'playlist_id' => $channel_id, 'is_live' => true);
+        $video = array('id' => $id, 'title' => sanitize_text_field($item['snippet']['title'] ?? 'Direct en cours'), 'thumbnail' => esc_url_raw($thumb), 'published_ts' => time(), 'date' => 'EN DIRECT', 'category' => 'Direct', 'playlist_label' => 'Chaîne YouTube', 'playlist_id' => $channel_id, 'is_live' => true);
+        set_transient($cache_key, array('checked_at' => time(), 'video' => $video), 30 * MINUTE_IN_SECONDS);
+        return $video;
     }
 
     private function channel_api_videos($identifier, $key, $options) {
         $channel_id = $this->resolve_channel_id($identifier, $key);
         if (!$channel_id) return false;
+
+        $cache_key = 'pc_webtv_api_videos_' . md5($channel_id);
+        $cached = get_transient($cache_key);
+        if (is_array($cached)) return $cached;
+
         $live = $this->live_video($channel_id, $key);
         $channel = $this->api_request('channels', array('part' => 'contentDetails', 'id' => $channel_id), $key);
         $uploads = $channel['items'][0]['contentDetails']['relatedPlaylists']['uploads'] ?? '';
         if (!$uploads) return false;
         $page = $this->api_request('playlistItems', array('part' => 'snippet,contentDetails', 'playlistId' => $uploads, 'maxResults' => 20), $key);
-        if (!isset($page['items'])) return false;
+        if (!isset($page['items']) || !is_array($page['items'])) return false;
         $videos = array();
         foreach ($page['items'] as $item) {
-            $id = $item['contentDetails']['videoId'] ?? '';
-            if (!$id) continue;
+            $id = sanitize_text_field($item['contentDetails']['videoId'] ?? '');
+            if (!preg_match('/^[A-Za-z0-9_-]{11}$/', $id)) continue;
             $snippet = $item['snippet'] ?? array();
             $thumbs = $snippet['thumbnails'] ?? array();
             $thumb = $thumbs['high']['url'] ?? ($thumbs['medium']['url'] ?? 'https://i.ytimg.com/vi/' . rawurlencode($id) . '/hqdefault.jpg');
             $published = !empty($snippet['publishedAt']) ? strtotime($snippet['publishedAt']) : 0;
-            $videos[] = array('id' => sanitize_text_field($id), 'title' => sanitize_text_field(wp_strip_all_tags($snippet['title'] ?? 'Vidéo')), 'thumbnail' => esc_url_raw($thumb), 'published_ts' => $published ?: 0, 'date' => $published ? wp_date(get_option('date_format'), $published) : '', 'category' => 'Récentes', 'playlist_label' => 'Chaîne YouTube', 'playlist_id' => $channel_id);
+            $videos[] = array('id' => $id, 'title' => sanitize_text_field(wp_strip_all_tags($snippet['title'] ?? 'Vidéo')), 'thumbnail' => esc_url_raw($thumb), 'published_ts' => $published ?: 0, 'date' => $published ? wp_date(get_option('date_format'), $published) : '', 'category' => 'Récentes', 'playlist_label' => 'Chaîne YouTube', 'playlist_id' => $channel_id);
         }
         usort($videos, function($a, $b) { return $b['published_ts'] <=> $a['published_ts']; });
         if ($live) {
             $videos = array_values(array_filter($videos, function($video) use ($live) { return $video['id'] !== $live['id']; }));
             array_unshift($videos, $live);
         }
-        return array_slice($videos, 0, 20);
+        $videos = array_slice($videos, 0, 20);
+        set_transient($cache_key, $videos, 10 * MINUTE_IN_SECONDS);
+        return $videos;
     }
 
     private function get_videos($rows, $options) {
@@ -284,7 +327,7 @@ final class Prestacenter_WebTV {
                     $id = sanitize_text_field($query['v'] ?? '');
                 }
                 if (!$id && preg_match('~youtu\.be/([A-Za-z0-9_-]+)~', $permalink, $m)) $id = $m[1];
-                if (!$id) continue;
+                if (!preg_match('/^[A-Za-z0-9_-]{11}$/', $id)) continue;
                 $published = $item->get_date('U');
                 $videos[$id] = array('id' => $id, 'title' => sanitize_text_field(wp_strip_all_tags($item->get_title())), 'thumbnail' => 'https://i.ytimg.com/vi/' . rawurlencode($id) . '/hqdefault.jpg', 'published_ts' => $published ? absint($published) : 0, 'date' => $published ? wp_date(get_option('date_format'), $published) : '', 'category' => $source['category'], 'playlist_label' => $source['label'], 'playlist_id' => $source['id']);
             }
