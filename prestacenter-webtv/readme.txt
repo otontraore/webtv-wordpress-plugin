@@ -1,5 +1,4 @@
 === Prestacenter WebTV ===
-Contributors: prestacenter
 Tags: youtube, video, playlist, streaming, webtv
 Requires at least: 5.8
 Tested up to: 7.2
@@ -84,6 +83,11 @@ YouTube controls feed availability and video access. Private, deleted, age-restr
 = Does the schedule broadcast programs automatically? =
 
 No. It displays upcoming editorial items only. It does not schedule or initiate a YouTube broadcast.
+
+== Screenshots ==
+
+1. The public WebTV interface, showing the embedded video player, available programs and video navigation. (screenshot-1.jpg)
+2. The Prestacenter WebTV administration page, showing channel identity, video source, playlists, cache and programming settings. (screenshot-2.jpg)
 
 == External Services ==
 
