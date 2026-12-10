@@ -84,11 +84,6 @@ YouTube controls feed availability and video access. Private, deleted, age-restr
 
 No. It displays upcoming editorial items only. It does not schedule or initiate a YouTube broadcast.
 
-== Screenshots ==
-
-1. The public WebTV interface, showing the embedded video player, available programs and video navigation. (screenshot-1.jpg)
-2. The Prestacenter WebTV administration page, showing channel identity, video source, playlists, cache and programming settings. (screenshot-2.jpg)
-
 == External Services ==
 
 This plugin connects to YouTube and Google services to retrieve public video information and display video playback.
