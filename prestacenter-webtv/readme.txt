@@ -96,6 +96,11 @@ This plugin connects to YouTube and Google services to retrieve public video inf
 
 The plugin does not send WordPress account credentials or website content to these services. YouTube and Google may process connection data such as IP address, browser information and requested video identifiers under their own policies.
 
+== Upgrade Notice ==
+
+= 2.5.4 =
+* This release improves YouTube API caching, input validation and external request handling. Existing settings are preserved.
+
 == Changelog ==
 
 = 2.5.4 =
