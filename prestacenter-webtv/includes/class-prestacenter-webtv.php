@@ -196,6 +196,7 @@ final class Prestacenter_WebTV {
         $cache_key = 'pc_webtv_channel_' . md5($normalized['type'] . '|' . $normalized['value']);
         $cached_id = get_transient($cache_key);
         if (is_string($cached_id) && preg_match('/^UC[A-Za-z0-9_-]{20,}$/', $cached_id)) return $cached_id;
+        if (get_transient($cache_key . '_failed')) return '';
         if ($key !== '') {
             $params = array('part' => 'id', 'maxResults' => 1);
             if ($normalized['type'] === 'username') $params['forUsername'] = $normalized['value'];
@@ -240,8 +241,10 @@ final class Prestacenter_WebTV {
                 }
             }
         }
+        set_transient($cache_key . '_failed', 1, 10 * MINUTE_IN_SECONDS);
         return '';
     }
+
     private function live_video($channel_id, $key) {
         $cache_key = 'pc_webtv_live_' . md5($channel_id);
         $cached = get_transient($cache_key);
@@ -274,13 +277,21 @@ final class Prestacenter_WebTV {
         $cache_key = 'pc_webtv_api_videos_' . md5($channel_id);
         $cached = get_transient($cache_key);
         if (is_array($cached)) return $cached;
+        $failure_key = $cache_key . '_failed';
+        if (get_transient($failure_key)) return false;
 
         $live = $this->live_video($channel_id, $key);
         $channel = $this->api_request('channels', array('part' => 'contentDetails', 'id' => $channel_id), $key);
         $uploads = $channel['items'][0]['contentDetails']['relatedPlaylists']['uploads'] ?? '';
-        if (!$uploads) return false;
+        if (!$uploads) {
+            set_transient($failure_key, 1, 5 * MINUTE_IN_SECONDS);
+            return false;
+        }
         $page = $this->api_request('playlistItems', array('part' => 'snippet,contentDetails', 'playlistId' => $uploads, 'maxResults' => 20), $key);
-        if (!isset($page['items']) || !is_array($page['items'])) return false;
+        if (!isset($page['items']) || !is_array($page['items'])) {
+            set_transient($failure_key, 1, 5 * MINUTE_IN_SECONDS);
+            return false;
+        }
         $videos = array();
         foreach ($page['items'] as $item) {
             $id = sanitize_text_field($item['contentDetails']['videoId'] ?? '');
