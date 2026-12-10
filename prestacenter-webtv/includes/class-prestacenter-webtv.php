@@ -34,7 +34,9 @@ final class Prestacenter_WebTV {
     }
 
     private function options() {
-        return wp_parse_args(get_option('prestacenter_webtv_options', array()), $this->defaults());
+        $stored = get_option('prestacenter_webtv_options', array());
+        if (!is_array($stored)) $stored = array();
+        return wp_parse_args($stored, $this->defaults());
     }
 
     public function admin_menu() {
@@ -51,23 +53,27 @@ final class Prestacenter_WebTV {
         }
         $defaults = $this->defaults();
         $output = $defaults;
-        $output['channel_name'] = sanitize_text_field($input['channel_name'] ?? $defaults['channel_name']);
-        $output['tagline'] = sanitize_text_field($input['tagline'] ?? $defaults['tagline']);
-        $output['logo_url'] = esc_url_raw($input['logo_url'] ?? '');
-        $output['primary'] = sanitize_hex_color($input['primary'] ?? '') ?: $defaults['primary'];
-        $output['background'] = sanitize_hex_color($input['background'] ?? '') ?: $defaults['background'];
-        $output['source_mode'] = (($input['source_mode'] ?? '') === 'channel') ? 'channel' : 'playlist';
-        $output['channel_identifier'] = sanitize_text_field(trim($input['channel_identifier'] ?? ''));
-        $output['playlists'] = $this->sanitize_playlists($input['playlists'] ?? '');
+        $scalar = static function ($value, $fallback = '') {
+            return is_scalar($value) ? (string) $value : $fallback;
+        };
+        $output['channel_name'] = sanitize_text_field($scalar($input['channel_name'] ?? $defaults['channel_name'], $defaults['channel_name']));
+        $output['tagline'] = sanitize_text_field($scalar($input['tagline'] ?? $defaults['tagline'], $defaults['tagline']));
+        $output['logo_url'] = esc_url_raw($scalar($input['logo_url'] ?? ''));
+        $output['primary'] = sanitize_hex_color($scalar($input['primary'] ?? '')) ?: $defaults['primary'];
+        $output['background'] = sanitize_hex_color($scalar($input['background'] ?? '')) ?: $defaults['background'];
+        $output['source_mode'] = ($scalar($input['source_mode'] ?? '') === 'channel') ? 'channel' : 'playlist';
+        $output['channel_identifier'] = sanitize_text_field(trim($scalar($input['channel_identifier'] ?? '')));
+        $output['playlists'] = $this->sanitize_playlists($scalar($input['playlists'] ?? ''));
         $output['shuffle'] = empty($input['shuffle']) ? 0 : 1;
-        $output['schedule'] = sanitize_textarea_field($input['schedule'] ?? '');
-        $output['cache_minutes'] = max(5, min(1440, absint($input['cache_minutes'] ?? 15)));
+        $output['schedule'] = sanitize_textarea_field($scalar($input['schedule'] ?? ''));
+        $output['cache_minutes'] = max(5, min(1440, absint($scalar($input['cache_minutes'] ?? 15, '15'))));
         $current = get_option('prestacenter_webtv_options', array());
-        $current_key = (string) ($current['youtube_api_key'] ?? '');
+        if (!is_array($current)) $current = array();
+        $current_key = isset($current['youtube_api_key']) && is_scalar($current['youtube_api_key']) ? (string) $current['youtube_api_key'] : '';
         if (!empty($input['remove_youtube_api_key'])) {
             $output['youtube_api_key'] = '';
-        } elseif (!empty($input['youtube_api_key'])) {
-            $output['youtube_api_key'] = sanitize_text_field(trim($input['youtube_api_key']));
+        } elseif (!empty($input['youtube_api_key']) && is_scalar($input['youtube_api_key'])) {
+            $output['youtube_api_key'] = sanitize_text_field(trim((string) $input['youtube_api_key']));
         } else {
             $output['youtube_api_key'] = $current_key;
         }
